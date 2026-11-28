@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Reservations | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>Manage Reservations</h1>
+            <p class="muted">Approve requests, or fulfil them to issue the book (14-day loan).</p>
+        </div>
+        <button class="btn-primary" id="refreshBtn" type="button">↻ Refresh</button>
+    </div>
+
+    <div id="message" class="message" role="status"></div>
+
+    <section class="cards">
+        <div class="card warn"><h3>Pending</h3><div class="value" id="cPending">0</div></div>
+        <div class="card good"><h3>Approved</h3><div class="value" id="cApproved">0</div></div>
+        <div class="card"><h3>Fulfilled</h3><div class="value" id="cFulfilled">0</div></div>
+        <div class="card bad"><h3>Cancelled</h3><div class="value" id="cCancelled">0</div></div>
+    </section>
+
+    <section class="panel">
+        <div class="toolbar">
+            <input type="search" id="search" placeholder="Search member or book...">
+            <select id="statusFilter" aria-label="Filter by status">
+                <option value="ALL">All Statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="APPROVED">Approved</option>
+                <option value="FULFILLED">Fulfilled</option>
+                <option value="CANCELLED">Cancelled</option>
+            </select>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Member</th><th>Book</th><th>Copies Free</th><th>Date</th><th>Status</th><th>Hold Until</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="resTable"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("admin");
+    var tbody = document.getElementById("resTable");
+    var rowsData = [];
+
+    function stats() {
+        function n(s) { return rowsData.filter(function (r) { return r.status === s; }).length; }
+        document.getElementById("cPending").textContent = n("PENDING");
+        document.getElementById("cApproved").textContent = n("APPROVED");
+        document.getElementById("cFulfilled").textContent = n("FULFILLED");
+        document.getElementById("cCancelled").textContent = n("CANCELLED");
+    }
+
+    function act(r, action, confirmText) {
+        if (confirmText && !confirm(confirmText)) return;
+        post("AdminReservationServlet", { action: action, reservation_id: r.reservation_id })
+            .then(function (res) { showMsg(res.message, "success"); load(); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    // Copies on the shelf that are not already held for approved reservations.
+    function free(r) { return Number(r.available_copies) - Number(r.held_copies || 0); }
+
+    function render() {
+        var q = document.getElementById("search").value.trim().toLowerCase();
+        var st = document.getElementById("statusFilter").value;
+        var rows = rowsData.filter(function (r) {
+            var text = [r.user_name, r.book_title].join(" ").toLowerCase();
+            return text.indexOf(q) !== -1 && (st === "ALL" || r.status === st);
+        });
+        if (!rows.length) { emptyRow(tbody, 8, rowsData.length ? "No matching reservations." : "No reservations yet."); return; }
+        setKids(tbody, rows.map(function (r) {
+            var buttons = [];
+            if (r.status === "PENDING") {
+                buttons.push(el("button", { class: "btn-success btn-small", disabled: free(r) <= 0,
+                    title: free(r) <= 0 ? "No free copy yet - approved automatically on return" : "Hold a copy for this member",
+                    onclick: function () { act(r, "approve"); } }, "Approve"));
+            }
+            if (r.status === "PENDING" || r.status === "APPROVED") {
+                // An approved member already has a copy held, so they can always be issued the book.
+                var canIssue = r.status === "APPROVED" || free(r) > 0;
+                buttons.push(el("button", { class: "btn-primary btn-small", disabled: !canIssue,
+                    title: canIssue ? "Issue this book now" : "No free copy",
+                    onclick: function () {
+                        act(r, "fulfil", "Issue \"" + r.book_title + "\" to " + r.user_name + " now?");
+                    } }, "Fulfil"));
+                buttons.push(el("button", { class: "btn-danger btn-small", onclick: function () {
+                    act(r, "cancel", "Cancel this reservation?");
+                } }, "Cancel"));
+            }
+            return el("tr", null,
+                el("td", null, r.reservation_id),
+                el("td", null, r.user_name + " (#" + r.user_id + ")"),
+                el("td", null, r.book_title),
+                el("td", null, free(r)),
+                el("td", null, r.reservation_date),
+                el("td", null, badge(r.status)),
+                el("td", null, r.hold_until || "—"),
+                el("td", null, buttons.length ? buttons : "—"));
+        }));
+    }
+
+    function load() {
+        emptyRow(tbody, 8, "Loading reservations...");
+        api("AdminReservationServlet").then(function (data) { rowsData = data; stats(); render(); })
+            .catch(function (e) { emptyRow(tbody, 8, e.message); showMsg(e.message, "error"); });
+    }
+
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("statusFilter").addEventListener("change", render);
+    document.getElementById("refreshBtn").addEventListener("click", load);
+    load();
+</script>
+</body>
+</html>

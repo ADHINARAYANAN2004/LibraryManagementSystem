@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Users | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>Manage Users</h1>
+            <p class="muted">Registered members. Block accounts that misuse the library.</p>
+        </div>
+        <button class="btn-primary" id="refreshBtn" type="button">↻ Refresh Users</button>
+    </div>
+
+    <div id="message" class="message" role="status"></div>
+
+    <section class="cards">
+        <div class="card"><h3>Total Users</h3><div class="value" id="totalUsers">0</div></div>
+        <div class="card good"><h3>Active Users</h3><div class="value" id="activeUsers">0</div></div>
+        <div class="card bad"><h3>Blocked Users</h3><div class="value" id="blockedUsers">0</div></div>
+    </section>
+
+    <section class="panel">
+        <div class="toolbar">
+            <input type="search" id="search" placeholder="Search name, email or phone...">
+            <select id="statusFilter" aria-label="Filter by status">
+                <option value="ALL">All Status</option>
+                <option value="ACTIVE">Active</option>
+                <option value="BLOCKED">Blocked</option>
+            </select>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>User ID</th><th>Full Name</th><th>Email</th><th>Phone</th><th>Joined</th>
+                        <th>Books Out</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="userTable"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("admin");
+    var tbody = document.getElementById("userTable");
+    var users = [];
+
+    function stats() {
+        document.getElementById("totalUsers").textContent = users.length;
+        document.getElementById("activeUsers").textContent = users.filter(function (u) { return u.status === "ACTIVE"; }).length;
+        document.getElementById("blockedUsers").textContent = users.filter(function (u) { return u.status === "BLOCKED"; }).length;
+    }
+
+    function render() {
+        var q = document.getElementById("search").value.trim().toLowerCase();
+        var st = document.getElementById("statusFilter").value;
+        var rows = users.filter(function (u) {
+            var text = [u.full_name, u.email, u.phone].join(" ").toLowerCase();
+            return text.indexOf(q) !== -1 && (st === "ALL" || u.status === st);
+        });
+        if (!rows.length) {
+            emptyRow(tbody, 8, users.length ? "No matching users found." : "No registered users found.");
+            return;
+        }
+        setKids(tbody, rows.map(function (u) {
+            var blocked = u.status === "BLOCKED";
+            return el("tr", null,
+                el("td", null, u.user_id),
+                el("td", null, u.full_name),
+                el("td", null, u.email),
+                el("td", null, u.phone || "-"),
+                el("td", null, u.created_at || "-"),
+                el("td", null, u.active_issues),
+                el("td", null, badge(u.status)),
+                el("td", null,
+                    el("button", { class: (blocked ? "btn-success" : "btn-warn") + " btn-small",
+                        onclick: function () { setStatus(u, blocked ? "ACTIVE" : "BLOCKED"); } },
+                        blocked ? "Unblock" : "Block"),
+                    el("button", { class: "btn-danger btn-small", onclick: function () { remove(u); } }, "Delete")));
+        }));
+    }
+
+    function load() {
+        emptyRow(tbody, 8, "Loading users...");
+        api("UserServlet").then(function (data) { users = data; stats(); render(); })
+            .catch(function (e) { emptyRow(tbody, 8, e.message); showMsg(e.message, "error"); });
+    }
+
+    function setStatus(u, status) {
+        if (!confirm((status === "BLOCKED" ? "Block " : "Unblock ") + u.full_name + "?")) return;
+        post("UserServlet", { action: "status", user_id: u.user_id, status: status })
+            .then(function (r) { showMsg(r.message, "success"); load(); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    function remove(u) {
+        if (!confirm("Delete " + u.full_name + "? This only works for members with no history.")) return;
+        post("UserServlet", { action: "delete", user_id: u.user_id })
+            .then(function (r) { showMsg(r.message, "success"); load(); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("statusFilter").addEventListener("change", render);
+    document.getElementById("refreshBtn").addEventListener("click", load);
+    load();
+</script>
+</body>
+</html>

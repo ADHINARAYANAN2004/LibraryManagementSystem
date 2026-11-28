@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browse Books | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>Browse Books</h1>
+            <p class="muted">Search the catalogue and reserve the books you want.</p>
+        </div>
+    </div>
+
+    <div id="message" class="message" role="status"></div>
+
+    <section class="panel">
+        <div class="toolbar">
+            <input type="search" id="search" placeholder="Search title, author, ISBN or category...">
+            <select id="availFilter" aria-label="Availability">
+                <option value="ALL">All books</option>
+                <option value="AVAILABLE">Available only</option>
+            </select>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Title</th><th>Author</th><th>Category</th><th>Publisher</th>
+                        <th>Year</th><th>Shelf</th><th>Available</th><th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="bookTable"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("user");
+    var tbody = document.getElementById("bookTable");
+    var searchBox = document.getElementById("search");
+    var books = [];
+
+    var initial = new URLSearchParams(location.search).get("search");
+    if (initial) searchBox.value = initial;
+
+    function render() {
+        var onlyAvail = document.getElementById("availFilter").value === "AVAILABLE";
+        var rows = books.filter(function (b) { return !onlyAvail || Number(b.available_copies) > 0; });
+        if (!rows.length) { emptyRow(tbody, 8, "No books found."); return; }
+        setKids(tbody, rows.map(function (b) {
+            var avail = Number(b.available_copies);
+            return el("tr", null,
+                el("td", null, b.title),
+                el("td", null, b.author),
+                el("td", null, b.category || "-"),
+                el("td", null, b.publisher || "-"),
+                el("td", null, b.published_year || "-"),
+                el("td", null, b.shelf_location || "-"),
+                el("td", null, avail + " / " + b.total_copies),
+                el("td", null, el("button", { class: "btn-primary btn-small",
+                    onclick: function () { reserve(b); } }, avail > 0 ? "Reserve" : "Join Waitlist")));
+        }));
+    }
+
+    function load() {
+        emptyRow(tbody, 8, "Loading books...");
+        api("books?search=" + encodeURIComponent(searchBox.value.trim()))
+            .then(function (data) { books = data; render(); })
+            .catch(function (e) { emptyRow(tbody, 8, e.message); showMsg(e.message, "error"); });
+    }
+
+    function reserve(b) {
+        if (!confirm("Reserve \"" + b.title + "\"? You can pick a different date on the Reservations page.")) return;
+        post("ReservationServlet", { action: "reserve", book_ids: b.book_id, reservation_date: todayISO() })
+            .then(function (r) { showMsg(r.message + " Track it under Reservations.", "success"); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    searchBox.addEventListener("input", debounce(load, 300));
+    document.getElementById("availFilter").addEventListener("change", render);
+    load();
+</script>
+</body>
+</html>

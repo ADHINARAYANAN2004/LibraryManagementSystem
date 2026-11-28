@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Up | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body class="auth-page">
+
+<div class="auth-card">
+    <div class="icon">📖</div>
+    <h1>Create Account</h1>
+    <p class="sub">Join the library system as a member</p>
+
+    <div id="message" class="message" role="status"></div>
+
+    <form id="signupForm" novalidate>
+        <div class="field">
+            <label for="fullName">Full Name</label>
+            <input type="text" id="fullName" placeholder="Enter your full name" autocomplete="name" maxlength="100" required>
+        </div>
+
+        <div class="field">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" placeholder="alex@example.com" autocomplete="email" maxlength="100" required>
+        </div>
+
+        <div class="field">
+            <label for="phone">Phone Number (optional)</label>
+            <input type="tel" id="phone" placeholder="+91 98765 43210" autocomplete="tel" maxlength="15">
+        </div>
+
+        <div class="two-col">
+            <div class="field">
+                <label for="password">Password</label>
+                <div class="pw-wrap">
+                    <input type="password" id="password" placeholder="Min 6 characters" autocomplete="new-password" required>
+                    <button type="button" aria-label="Show password" onclick="togglePassword('password', this)">👁️</button>
+                </div>
+            </div>
+            <div class="field">
+                <label for="confirmPassword">Confirm Password</label>
+                <div class="pw-wrap">
+                    <input type="password" id="confirmPassword" placeholder="Repeat password" autocomplete="new-password" required>
+                    <button type="button" aria-label="Show password" onclick="togglePassword('confirmPassword', this)">👁️</button>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="submit" id="submitBtn">✨ Create Account</button>
+    </form>
+
+    <div class="alt">Already registered? <a href="login.html">Sign In</a></div>
+    <div class="alt"><a href="home.html">← Back to home</a></div>
+</div>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    document.getElementById("signupForm").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        clearMsg();
+
+        var name = document.getElementById("fullName").value.trim();
+        var email = document.getElementById("email").value.trim();
+        var phone = document.getElementById("phone").value.trim();
+        var pw = document.getElementById("password").value;
+        var confirm = document.getElementById("confirmPassword").value;
+
+        if (!name || !email || !pw || !confirm) { showMsg("Please fill in all required fields.", "error"); return; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { showMsg("Please enter a valid email address.", "error"); return; }
+        if (phone && !/^[0-9+()\- ]{7,15}$/.test(phone)) { showMsg("Phone number must be 7-15 digits.", "error"); return; }
+        if (pw.length < 6) { showMsg("Password must be at least 6 characters.", "error"); return; }
+        if (pw !== confirm) { showMsg("Passwords do not match.", "error"); return; }
+
+        var btn = document.getElementById("submitBtn");
+        btn.disabled = true;
+        fetch("signup", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" },
+            body: new URLSearchParams({ full_name: name, email: email, phone: phone, password: pw, confirm_password: confirm })
+        }).then(function (res) {
+            return res.json().catch(function () { return null; }).then(function (data) {
+                if (res.ok) {
+                    window.location.href = "login.html?signup=success";
+                } else {
+                    showMsg((data && data.message) || "Sign up failed (HTTP " + res.status + ").", "error");
+                    btn.disabled = false;
+                }
+            });
+        }).catch(function () {
+            showMsg("Unable to reach the server.", "error");
+            btn.disabled = false;
+        });
+    });
+</script>
+</body>
+</html>

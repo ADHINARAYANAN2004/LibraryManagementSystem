@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Books | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>My Books</h1>
+            <p class="muted">Your borrowed books, due dates and return status. Late fine: ₹5 per day.</p>
+        </div>
+    </div>
+
+    <div id="message" class="message" role="status"></div>
+
+    <section class="cards">
+        <div class="card"><h3>Total Borrowed</h3><div class="value" id="totalBooks">0</div></div>
+        <div class="card good"><h3>Currently Borrowed</h3><div class="value" id="activeBooks">0</div></div>
+        <div class="card bad"><h3>Overdue</h3><div class="value" id="overdueBooks">0</div></div>
+        <div class="card warn"><h3>Fines (unpaid + paid)</h3><div class="value" id="fineTotal">₹0.00</div></div>
+    </section>
+
+    <section class="panel">
+        <h2>Borrowing History</h2>
+        <div class="toolbar">
+            <input type="search" id="search" placeholder="Search by book title or author...">
+            <select id="statusFilter" aria-label="Filter by status">
+                <option value="ALL">All statuses</option>
+                <option value="ISSUED">Borrowed</option>
+                <option value="OVERDUE">Overdue</option>
+                <option value="RETURNED">Returned</option>
+            </select>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Issue ID</th><th>Title</th><th>Author</th><th>Borrowed</th>
+                        <th>Due</th><th>Returned</th><th>Status</th><th>Fine</th><th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="myBooks"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("user");
+    var tbody = document.getElementById("myBooks");
+    var rowsData = [];
+
+    function summary() {
+        document.getElementById("totalBooks").textContent = rowsData.length;
+        document.getElementById("activeBooks").textContent =
+            rowsData.filter(function (r) { return r.status !== "RETURNED"; }).length;
+        document.getElementById("overdueBooks").textContent =
+            rowsData.filter(function (r) { return r.status === "OVERDUE"; }).length;
+        document.getElementById("fineTotal").textContent = money(
+            rowsData.reduce(function (s, r) { return s + Number(r.fine_amount || 0); }, 0));
+    }
+
+    function render() {
+        var q = document.getElementById("search").value.trim().toLowerCase();
+        var st = document.getElementById("statusFilter").value;
+        var rows = rowsData.filter(function (r) {
+            var text = (r.title + " " + r.author).toLowerCase();
+            return text.indexOf(q) !== -1 && (st === "ALL" || r.status === st);
+        });
+        if (!rows.length) {
+            emptyRow(tbody, 9, rowsData.length ? "No books match your filter." : "You have not borrowed any books yet.");
+            return;
+        }
+        setKids(tbody, rows.map(function (r) {
+            var action = r.status === "RETURNED"
+                ? el("button", { class: "btn-secondary btn-small", disabled: true }, "Returned")
+                : el("button", { class: "btn-primary btn-small", onclick: function () { giveBack(r); } }, "Return Book");
+            return el("tr", null,
+                el("td", null, r.issue_id),
+                el("td", null, r.title),
+                el("td", null, r.author),
+                el("td", null, r.issue_date),
+                el("td", null, r.due_date),
+                el("td", null, r.return_date || "—"),
+                el("td", null, badge(r.status)),
+                el("td", null, money(r.fine_amount)),
+                el("td", null, action));
+        }));
+    }
+
+    function load() {
+        api("MyBooksServlet").then(function (data) {
+            rowsData = data;
+            summary();
+            render();
+        }).catch(function (e) { emptyRow(tbody, 9, e.message); showMsg(e.message, "error"); });
+    }
+
+    function giveBack(r) {
+        var extra = r.status === "OVERDUE" ? "\nThis book is overdue; a fine of " + money(r.fine_amount) + " applies." : "";
+        if (!confirm("Return \"" + r.title + "\"?" + extra)) return;
+        post("ReturnBookServlet", { issue_id: r.issue_id })
+            .then(function (res) { showMsg(res.message, "success"); load(); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("statusFilter").addEventListener("change", render);
+    load();
+</script>
+</body>
+</html>

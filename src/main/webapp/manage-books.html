@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Books | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>Manage Books</h1>
+            <p class="muted">Add, view, update and delete book records.</p>
+        </div>
+    </div>
+
+    <div id="message" class="message" role="status" aria-live="polite"></div>
+
+    <section class="panel">
+        <h2 id="formHeading">Add New Book</h2>
+        <form id="bookForm">
+            <input type="hidden" id="action" value="add">
+            <input type="hidden" id="book_id">
+            <div class="form-grid">
+                <div class="field"><label for="title">Book Title *</label>
+                    <input type="text" id="title" maxlength="150" required></div>
+                <div class="field"><label for="author">Author *</label>
+                    <input type="text" id="author" maxlength="100" required></div>
+                <div class="field"><label for="category">Category *</label>
+                    <input type="text" id="category" maxlength="80" required></div>
+                <div class="field"><label for="isbn">ISBN *</label>
+                    <input type="text" id="isbn" maxlength="20" required></div>
+                <div class="field"><label for="publisher">Publisher</label>
+                    <input type="text" id="publisher" maxlength="100"></div>
+                <div class="field"><label for="published_year">Published Year</label>
+                    <input type="number" id="published_year" min="1901" max="2155"></div>
+                <div class="field"><label for="total_copies">Total Copies *</label>
+                    <input type="number" id="total_copies" min="1" value="1" required></div>
+                <div class="field"><label for="available_copies">Available Copies *</label>
+                    <input type="number" id="available_copies" min="0" value="1" required>
+                    <div class="hint" id="availHint"></div></div>
+                <div class="field"><label for="shelf_location">Shelf Location</label>
+                    <input type="text" id="shelf_location" maxlength="50"></div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" id="submitBtn" class="btn-primary">Add Book</button>
+                <button type="button" id="cancelBtn" class="btn-secondary" hidden>Cancel Update</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Book List</h2>
+        <div class="toolbar">
+            <input type="search" id="search" placeholder="Search title, author, ISBN or category...">
+            <button type="button" id="refreshBtn" class="btn-primary">Refresh</button>
+        </div>
+        <div class="table-wrap">
+            <table style="min-width: 1000px;">
+                <thead>
+                    <tr>
+                        <th>ID</th><th>Title</th><th>Author</th><th>Category</th><th>ISBN</th>
+                        <th>Publisher</th><th>Year</th><th>Total</th><th>Available</th><th>Shelf</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="bookList"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("admin");
+
+    var form = document.getElementById("bookForm");
+    var bookList = document.getElementById("bookList");
+    var submitBtn = document.getElementById("submitBtn");
+    var cancelBtn = document.getElementById("cancelBtn");
+    var searchInput = document.getElementById("search");
+    var availInput = document.getElementById("available_copies");
+    var books = [];
+
+    function val(id) { return document.getElementById(id).value; }
+
+    function load() {
+        emptyRow(bookList, 11, "Loading books...");
+        api("books").then(function (data) { books = data; render(); })
+            .catch(function (e) { emptyRow(bookList, 11, e.message); showMsg(e.message, "error"); });
+    }
+
+    function render() {
+        var q = searchInput.value.trim().toLowerCase();
+        var rows = books.filter(function (b) {
+            return [b.title, b.author, b.category, b.isbn, b.publisher, b.shelf_location]
+                .join(" ").toLowerCase().indexOf(q) !== -1;
+        });
+        if (!rows.length) { emptyRow(bookList, 11, q ? "No matching books found." : "No books available."); return; }
+        setKids(bookList, rows.map(function (b) {
+            function td(v) { return el("td", null, v === null || v === undefined ? "" : v); }
+            return el("tr", null,
+                td(b.book_id), td(b.title), td(b.author), td(b.category), td(b.isbn), td(b.publisher),
+                td(b.published_year), td(b.total_copies), td(b.available_copies), td(b.shelf_location),
+                el("td", null,
+                    el("button", { class: "btn-warn btn-small", onclick: function () { edit(b); } }, "Edit"),
+                    el("button", { class: "btn-danger btn-small", onclick: function () { remove(b); } }, "Delete")));
+        }));
+    }
+
+    function edit(b) {
+        clearMsg();
+        document.getElementById("action").value = "update";
+        document.getElementById("book_id").value = b.book_id;
+        ["title", "author", "category", "isbn", "publisher", "published_year", "total_copies",
+            "available_copies", "shelf_location"].forEach(function (f) {
+            document.getElementById(f).value = b[f] === null || b[f] === undefined ? "" : b[f];
+        });
+        availInput.readOnly = true;
+        document.getElementById("availHint").textContent =
+            "Calculated automatically from copies currently on loan.";
+        document.getElementById("formHeading").textContent = "Update Book #" + b.book_id;
+        submitBtn.textContent = "Update Book";
+        cancelBtn.hidden = false;
+        form.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function reset() {
+        form.reset();
+        document.getElementById("action").value = "add";
+        document.getElementById("book_id").value = "";
+        document.getElementById("total_copies").value = 1;
+        availInput.value = 1;
+        availInput.readOnly = false;
+        document.getElementById("availHint").textContent = "";
+        document.getElementById("formHeading").textContent = "Add New Book";
+        submitBtn.textContent = "Add Book";
+        cancelBtn.hidden = true;
+    }
+
+    form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        clearMsg();
+        var total = Number(val("total_copies"));
+        var avail = Number(val("available_copies"));
+        var year = val("published_year");
+        var updating = val("action") === "update";
+
+        if (total < 1) { showMsg("Total copies must be at least 1.", "error"); return; }
+        if (!updating && (avail < 0 || avail > total)) {
+            showMsg("Available copies must be between 0 and total copies.", "error"); return;
+        }
+        if (year && (Number(year) < 1901 || Number(year) > 2155)) {
+            showMsg("Published year must be between 1901 and 2155.", "error"); return;
+        }
+
+        var fields = { action: val("action") };
+        if (updating) fields.book_id = val("book_id");
+        ["title", "author", "category", "isbn", "publisher", "published_year", "total_copies",
+            "available_copies", "shelf_location"].forEach(function (f) { fields[f] = val(f).trim(); });
+
+        submitBtn.disabled = true;
+        post("books", fields).then(function (r) {
+            showMsg(r.message, "success");
+            reset();
+            load();
+        }).catch(function (e) { showMsg(e.message, "error"); })
+          .then(function () { submitBtn.disabled = false; });
+    });
+
+    function remove(b) {
+        if (!confirm("Delete \"" + b.title + "\"?")) return;
+        clearMsg();
+        post("books", { action: "delete", book_id: b.book_id }).then(function (r) {
+            showMsg(r.message, "success");
+            if (val("book_id") === String(b.book_id)) reset();
+            load();
+        }).catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    cancelBtn.addEventListener("click", function () { reset(); clearMsg(); });
+    searchInput.addEventListener("input", render);
+    document.getElementById("refreshBtn").addEventListener("click", load);
+    load();
+</script>
+</body>
+</html>

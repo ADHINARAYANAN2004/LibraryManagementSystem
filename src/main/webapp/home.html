@@ -1,0 +1,520 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartLib | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f4f7fc;
+            color: #172c4d;
+        }
+
+        .site-nav {
+            background: #102747;
+            color: white;
+            padding: 18px 7%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .site-nav h1 {
+            font-size: 27px;
+        }
+
+        .site-nav ul {
+            display: flex;
+            gap: 25px;
+            list-style: none;
+        }
+
+        .site-nav a {
+            color: white;
+            text-decoration: none;
+        }
+
+        .site-nav a:hover {
+            color: #60c8ff;
+        }
+
+        .hero {
+            background: linear-gradient(135deg, #102747, #174c78);
+            color: white;
+            text-align: center;
+            padding: 45px 20px 15px;
+            overflow: hidden;
+        }
+
+        .hero h2 {
+            font-size: clamp(28px, 4vw, 42px);
+            margin-bottom: 12px;
+        }
+
+        .hero p {
+            line-height: 1.7;
+            color: #dbeafe;
+        }
+
+        .hero form {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 22px auto;
+            max-width: 650px;
+        }
+
+        .hero input {
+            flex: 1;
+            min-width: 0;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .hero button {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 8px;
+            background: #1684f8;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* ROTATING BOOK SECTION */
+
+        .book-showcase {
+            padding: 25px 15px 40px;
+            background:
+                radial-gradient(ellipse at center, #24577f, #102747 75%);
+            color: white;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        .book-showcase h2 {
+            font-size: 27px;
+            margin-bottom: 5px;
+        }
+
+        .book-showcase > p {
+            color: #c9e3fa;
+            margin-bottom: 15px;
+        }
+
+        .book-stage {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            height: 310px;
+            margin: auto;
+            perspective: 1200px;
+            overflow: hidden;
+        }
+
+        .book-track {
+            position: absolute;
+            inset: 0;
+            transform-style: preserve-3d;
+        }
+
+        .book-card {
+            position: absolute;
+            width: 155px;
+            height: 225px;
+            left: 50%;
+            top: 35px;
+            margin-left: -77.5px;
+            border-radius: 5px 12px 12px 5px;
+            overflow: hidden;
+            background: #fff;
+            box-shadow: 0 15px 30px #0007;
+            border-left: 6px solid #d4a66b;
+            transition:
+                transform 0.65s ease,
+                opacity 0.65s ease,
+                filter 0.65s ease;
+            cursor: pointer;
+        }
+
+        .book-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .book-card .book-caption {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 9px 4px;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            background: linear-gradient(transparent, #000e);
+        }
+
+        .book-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 22px;
+            margin-top: 5px;
+        }
+
+        .book-controls button {
+            width: 45px;
+            height: 45px;
+            border: 1px solid #8ccfff;
+            border-radius: 50%;
+            background: #ffffff12;
+            color: white;
+            font-size: 25px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .book-controls button:hover {
+            background: #1684f8;
+            transform: scale(1.1);
+        }
+
+        #bookCounter {
+            color: #dbeafe;
+            min-width: 55px;
+        }
+
+        /* QUICK ACTIONS */
+
+        .site-main {
+            padding: 45px 7%;
+        }
+
+        .title {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 29px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(210px, 1fr));
+            gap: 20px;
+        }
+
+        .feature {
+            padding: 25px 18px;
+            text-align: center;
+            text-decoration: none;
+            color: #172c4d;
+            background: white;
+            border: 1px solid #dce6f3;
+            border-radius: 13px;
+            box-shadow: 0 5px 20px #193b5d0b;
+            transition: 0.3s;
+        }
+
+        .feature:hover {
+            transform: translateY(-7px);
+            box-shadow: 0 12px 25px #193b5d18;
+        }
+
+        .ico {
+            font-size: 35px;
+            margin-bottom: 12px;
+        }
+
+        .feature h3 {
+            margin-bottom: 10px;
+        }
+
+        .feature p {
+            line-height: 1.6;
+            color: #607086;
+        }
+
+        .site-footer {
+            background: #102747;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        @media (max-width: 600px) {
+            .site-nav {
+                justify-content: center;
+            }
+
+            .site-nav ul {
+                gap: 14px;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+
+            .hero form {
+                flex-direction: column;
+            }
+
+            .hero button {
+                width: 100%;
+            }
+
+            .book-stage {
+                height: 260px;
+            }
+
+            .book-card {
+                width: 120px;
+                height: 180px;
+                margin-left: -60px;
+            }
+
+            .site-main {
+                padding: 35px 5%;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .book-card,
+            .feature,
+            .book-controls button {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<nav class="site-nav">
+    <h1>📚 SmartLib</h1>
+    <ul>
+        <li><a href="user-dashboard.html">Home</a></li>
+        <li><a href="available-books.html">Catalog</a></li>
+        <li><a href="login.html">Sign In</a></li>
+        <li><a href="signup.html">Join</a></li>
+    </ul>
+</nav>
+
+<header class="hero">
+    <h2>Welcome to the SmartLib Catalog</h2>
+    <p>
+        Search books by title, author, ISBN or category.<br>
+        Sign in to reserve and track your loans.
+    </p>
+
+    <form action="available-books.html" method="GET">
+        <input
+            type="text"
+            id="q"
+            name="search"
+            placeholder="Search by title, author, ISBN or category..."
+            required>
+        <button type="submit">Search</button>
+    </form>
+</header>
+
+<!-- ROTATING BOOK CAROUSEL -->
+
+<section class="book-showcase">
+    <h2>Explore Our Book Collection 📚</h2>
+    <p>Discover a new story with every turn.</p>
+
+    <div class="book-stage">
+        <div class="book-track" id="bookTrack">
+
+            <div class="book-card">
+                <img src="image/Wings of Fire book cove.jpg"
+                     alt="Wings of Fire book cover">
+                <div class="book-caption">Wings of Fire</div>
+            </div>
+
+            <div class="book-card">
+                <img src="image/Atomic Habits book cover.jpg"
+                     alt="Atomic Habits book cover">
+                <div class="book-caption">Atomic Habits</div>
+            </div>
+
+            <div class="book-card">
+                <img src="image/The Alchemist book cover.jpg"
+                     alt="The Alchemist book cover">
+                <div class="book-caption">The Alchemist</div>
+            </div>
+
+            <div class="book-card">
+                <img src="image/Harry Potter book cove.jpg"
+                     alt="Harry Potter book cover">
+                <div class="book-caption">Harry Potter</div>
+            </div>
+
+            <div class="book-card">
+                <img src="image/Rich Dad Poor Dad book cover.jpg"
+                     alt="Rich Dad Poor Dad book cover">
+                <div class="book-caption">Rich Dad Poor Dad</div>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="book-controls">
+        <button type="button" id="prevBook"
+                aria-label="Previous book">&#8592;</button>
+        <span id="bookCounter" aria-live="polite">1/5</span>
+        <button type="button" id="nextBook"
+                aria-label="Next book">&#8594;</button>
+    </div>
+</section>
+
+<main class="site-main">
+    <h2 class="title">Quick Actions &amp; Features</h2>
+
+    <div class="cards">
+
+        <a class="feature" href="available-books.html">
+            <div class="ico">📖</div>
+            <h3>Browse Catalog</h3>
+            <p>Explore the collection and check live availability.</p>
+        </a>
+
+        <a class="feature" href="my-books.html">
+            <div class="ico">🕒</div>
+            <h3>Issue Status</h3>
+            <p>Check active loans, fines and due dates.</p>
+        </a>
+
+        <a class="feature" href="reservations.html">
+            <div class="ico">📅</div>
+            <h3>Reservations</h3>
+            <p>Reserve books ahead and track approval.</p>
+        </a>
+
+        <a class="feature" href="signup.html">
+            <div class="ico">🎟️</div>
+            <h3>Membership</h3>
+            <p>Create a free member account in a minute.</p>
+        </a>
+
+        <a class="feature" href="login.html">
+            <div class="ico">🛡️</div>
+            <h3>Admin Panel</h3>
+            <p>Librarians sign in to manage books, members and loans.</p>
+        </a>
+
+    </div>
+</main>
+
+<footer class="site-footer">
+    <p>&copy; 2026 SmartLib Management System.</p>
+</footer>
+
+<script>
+    const track = document.getElementById("bookTrack");
+    const books = Array.from(track.querySelectorAll(".book-card"));
+    const counter = document.getElementById("bookCounter");
+
+    let currentIndex = 0;
+    let autoRotate;
+
+    function displayBooks() {
+        const total = books.length;
+
+        books.forEach((book, index) => {
+            let offset = index - currentIndex;
+
+            // Wrap positions to make rotation continuous.
+            if (offset > total / 2) {
+                offset -= total;
+            }
+
+            if (offset < -total / 2) {
+                offset += total;
+            }
+
+            const distance = Math.abs(offset);
+
+            const x = offset * 155;
+            const y = distance * 12;
+            const rotation = offset * -8;
+            const scale = Math.max(0.65, 1 - distance * 0.13);
+
+            book.style.transform =
+                `translateX(${x}px) translateY(${y}px)
+                 rotateY(${rotation}deg) scale(${scale})`;
+
+            book.style.zIndex = 20 - distance;
+            book.style.opacity = distance > 2 ? "0" : "1";
+            book.style.filter =
+                distance === 0 ? "none" : "brightness(0.7)";
+
+            book.style.pointerEvents = distance <= 1 ? "auto" : "none";
+        });
+
+        counter.textContent =
+            `${currentIndex + 1} / ${total}`;
+    }
+
+    function nextBook() {
+        currentIndex = (currentIndex + 1) % books.length;
+        displayBooks();
+    }
+
+    function previousBook() {
+        currentIndex =
+            (currentIndex - 1 + books.length) % books.length;
+        displayBooks();
+    }
+
+    function startRotation() {
+        stopRotation();
+        autoRotate = setInterval(nextBook, 2800);
+    }
+
+    function stopRotation() {
+        clearInterval(autoRotate);
+    }
+
+    document.getElementById("nextBook").addEventListener("click", () => {
+        nextBook();
+        startRotation();
+    });
+
+    document.getElementById("prevBook").addEventListener("click", () => {
+        previousBook();
+        startRotation();
+    });
+
+    track.addEventListener("mouseenter", stopRotation);
+    track.addEventListener("mouseleave", startRotation);
+
+    // Pause automatic rotation when the page is in the background.
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            stopRotation();
+        } else {
+            startRotation();
+        }
+    });
+
+    displayBooks();
+    startRotation();
+</script>
+
+</body>
+</html>

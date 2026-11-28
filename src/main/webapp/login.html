@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body class="auth-page">
+
+<div class="auth-card">
+    <div class="icon">📚</div>
+    <h1>Welcome Back</h1>
+    <p class="sub">Sign in to your library account</p>
+
+    <div id="message" class="message" role="status"></div>
+
+    <div class="role-toggle">
+        <button type="button" id="userRoleBtn" class="active" aria-pressed="true">👤 User</button>
+        <button type="button" id="adminRoleBtn" aria-pressed="false">🛡️ Admin</button>
+    </div>
+
+    <form id="loginForm" novalidate>
+        <input type="hidden" id="loginRole" value="USER">
+
+        <div class="field">
+            <label for="loginId" id="loginIdLabel">Email Address</label>
+            <input type="text" id="loginId" placeholder="Enter your email" autocomplete="username" required>
+        </div>
+
+        <div class="field">
+            <label for="loginPassword">Password</label>
+            <div class="pw-wrap">
+                <input type="password" id="loginPassword" placeholder="Enter your password"
+                       autocomplete="current-password" required>
+                <button type="button" id="togglePw" aria-label="Show password"
+                        onclick="togglePassword('loginPassword', this)">👁️</button>
+            </div>
+        </div>
+
+        <button type="submit" class="submit" id="submitBtn">Sign In →</button>
+    </form>
+
+    <div class="alt">New to the library? <a href="signup.html">Create an account</a></div>
+    <div class="alt"><a href="home.html">← Back to home</a></div>
+</div>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    var roleInput = document.getElementById("loginRole");
+    var userBtn = document.getElementById("userRoleBtn");
+    var adminBtn = document.getElementById("adminRoleBtn");
+
+    function setRole(role) {
+        roleInput.value = role;
+        userBtn.classList.toggle("active", role === "USER");
+        adminBtn.classList.toggle("active", role === "ADMIN");
+        userBtn.setAttribute("aria-pressed", String(role === "USER"));
+        adminBtn.setAttribute("aria-pressed", String(role === "ADMIN"));
+        document.getElementById("loginIdLabel").textContent =
+            role === "USER" ? "Email Address" : "Admin Username or Email";
+        document.getElementById("loginId").placeholder =
+            role === "USER" ? "Enter your email" : "Enter admin username or email";
+    }
+    userBtn.addEventListener("click", function () { setRole("USER"); });
+    adminBtn.addEventListener("click", function () { setRole("ADMIN"); });
+
+    if (new URLSearchParams(location.search).get("signup") === "success") {
+        showMsg("Account created. Please sign in.", "success");
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        clearMsg();
+        var id = document.getElementById("loginId").value.trim();
+        var pw = document.getElementById("loginPassword").value;
+        if (!id || !pw) { showMsg("Please enter your login details.", "error"); return; }
+
+        var btn = document.getElementById("submitBtn");
+        btn.disabled = true;
+        // Plain fetch (not api()) so a wrong password does not trigger the 401 redirect.
+        fetch("login", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "Accept": "application/json" },
+            body: new URLSearchParams({ role: roleInput.value, email: id, password: pw })
+        }).then(function (res) {
+            return res.json().catch(function () { return null; }).then(function (data) {
+                if (res.ok && data && data.redirect) {
+                    window.location.href = data.redirect;
+                } else {
+                    showMsg((data && data.message) || "Sign in failed (HTTP " + res.status + ").", "error");
+                    btn.disabled = false;
+                }
+            });
+        }).catch(function () {
+            showMsg("Unable to reach the server.", "error");
+            btn.disabled = false;
+        });
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Reservations | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>Book Reservations</h1>
+            <p class="muted">Pick books, add them to your cart and submit one reservation.</p>
+        </div>
+    </div>
+
+    <div id="message" class="message" role="status"></div>
+
+    <section class="panel">
+        <h2>📖 Select a Book</h2>
+        <div class="form-grid">
+            <div class="field">
+                <label for="bookSelect">Choose Book</label>
+                <select id="bookSelect"><option value="">Loading books...</option></select>
+            </div>
+            <div class="field">
+                <label for="reservationDate">Reservation Date</label>
+                <input type="date" id="reservationDate">
+                <div class="hint">Up to 60 days ahead.</div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn-primary" id="addBtn">+ Add to Cart</button>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>🛒 My Cart</h2>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Book ID</th><th>Book Title</th><th>Action</th></tr></thead>
+                <tbody id="cartList"></tbody>
+            </table>
+        </div>
+        <div class="form-actions" style="justify-content: space-between; align-items: center;">
+            <strong id="cartCount">Books in cart: 0</strong>
+            <button type="button" class="btn-primary" id="reserveBtn" disabled>Reserve Books</button>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>📋 Reservation History</h2>
+        <div class="toolbar">
+            <input type="search" id="searchReservation" placeholder="Search by book title or status...">
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>ID</th><th>Book Title</th><th>Reservation Date</th><th>Status</th><th>Details</th><th>Action</th></tr>
+                </thead>
+                <tbody id="historyList"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("user");
+
+    var bookSelect = document.getElementById("bookSelect");
+    var cartList = document.getElementById("cartList");
+    var historyList = document.getElementById("historyList");
+    var dateInput = document.getElementById("reservationDate");
+    var reserveBtn = document.getElementById("reserveBtn");
+    var cart = new Map();
+    var books = new Map();
+    var historyRows = [];
+
+    dateInput.value = todayISO();
+    dateInput.min = todayISO();
+    dateInput.max = addDaysISO(60);
+
+    function loadBooks() {
+        api("books").then(function (data) {
+            books.clear();
+            setKids(bookSelect, el("option", { value: "" }, "-- Select a Book --"));
+            data.forEach(function (b) {
+                books.set(String(b.book_id), b.title);
+                bookSelect.appendChild(el("option", { value: b.book_id },
+                    b.title + " (" + b.available_copies + " available)"));
+            });
+        }).catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    function renderCart() {
+        if (!cart.size) {
+            emptyRow(cartList, 3, "Your cart is empty.");
+        } else {
+            var rows = [];
+            cart.forEach(function (title, id) {
+                rows.push(el("tr", null,
+                    el("td", null, id),
+                    el("td", null, title),
+                    el("td", null, el("button", { class: "btn-danger btn-small", onclick: function () {
+                        cart.delete(id);
+                        renderCart();
+                    } }, "Remove"))));
+            });
+            setKids(cartList, rows);
+        }
+        document.getElementById("cartCount").textContent = "Books in cart: " + cart.size;
+        reserveBtn.disabled = cart.size === 0;
+    }
+
+    document.getElementById("addBtn").addEventListener("click", function () {
+        clearMsg();
+        var id = bookSelect.value;
+        if (!id) { showMsg("Please select a book.", "error"); return; }
+        if (cart.has(id)) { showMsg("This book is already in your cart.", "error"); return; }
+        cart.set(id, books.get(id));
+        renderCart();
+    });
+
+    reserveBtn.addEventListener("click", function () {
+        clearMsg();
+        if (!dateInput.value) { showMsg("Please select a reservation date.", "error"); return; }
+        if (!confirm("Reserve " + cart.size + " book(s) for " + dateInput.value + "?")) return;
+        reserveBtn.disabled = true;
+        post("ReservationServlet", {
+            action: "reserve",
+            book_ids: Array.from(cart.keys()).join(","),
+            reservation_date: dateInput.value
+        }).then(function (r) {
+            showMsg(r.message, "success");
+            cart.clear();
+            renderCart();
+            loadHistory();
+        }).catch(function (e) {
+            showMsg(e.message, "error");
+            reserveBtn.disabled = cart.size === 0;
+        });
+    });
+
+    function renderHistory() {
+        var q = document.getElementById("searchReservation").value.trim().toLowerCase();
+        var rows = historyRows.filter(function (r) {
+            return (r.title + " " + r.status).toLowerCase().indexOf(q) !== -1;
+        });
+        if (!rows.length) {
+            emptyRow(historyList, 6, historyRows.length ? "No reservations match your search." : "No reservations yet.");
+            return;
+        }
+        setKids(historyList, rows.map(function (r) {
+            var open = r.status === "PENDING" || r.status === "APPROVED";
+            return el("tr", null,
+                el("td", null, r.reservation_id),
+                el("td", null, r.title),
+                el("td", null, r.reservation_date),
+                el("td", null, badge(r.status)),
+                el("td", null, r.status === "APPROVED" ? "Ready - collect by " + r.hold_until
+                    : r.status === "PENDING" ? "Waiting for a free copy" : "—"),
+                el("td", null, open
+                    ? el("button", { class: "btn-danger btn-small", onclick: function () { cancel(r); } }, "Cancel")
+                    : "—"));
+        }));
+    }
+
+    function loadHistory() {
+        api("ReservationServlet").then(function (data) { historyRows = data; renderHistory(); })
+            .catch(function (e) { emptyRow(historyList, 6, e.message); });
+    }
+
+    function cancel(r) {
+        if (!confirm("Cancel the reservation for \"" + r.title + "\"?")) return;
+        post("ReservationServlet", { action: "cancel", reservation_id: r.reservation_id })
+            .then(function (res) { showMsg(res.message, "success"); loadHistory(); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    document.getElementById("searchReservation").addEventListener("input", renderHistory);
+
+    renderCart();
+    loadBooks();
+    loadHistory();
+</script>
+</body>
+</html>

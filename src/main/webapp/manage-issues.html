@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Issue / Return Books | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>Issue / Return Books</h1>
+            <p class="muted">Issue books, track due dates, and record returns. Late fine: ₹5 per day.</p>
+        </div>
+    </div>
+
+    <div id="message" class="message" role="status"></div>
+
+    <section class="cards">
+        <div class="card"><h3>Total Issue Records</h3><div class="value" id="totalCount">0</div></div>
+        <div class="card warn"><h3>Currently Issued</h3><div class="value" id="issuedCount">0</div></div>
+        <div class="card bad"><h3>Overdue Books</h3><div class="value" id="overdueCount">0</div></div>
+        <div class="card good"><h3>Total Fines</h3><div class="value" id="fineTotal">₹0.00</div></div>
+    </section>
+
+    <section class="panel">
+        <h2>➕ Issue a Book</h2>
+        <form id="issueForm">
+            <div class="form-grid">
+                <div class="field"><label for="userSelect">Member</label>
+                    <select id="userSelect" required><option value="">Loading...</option></select></div>
+                <div class="field"><label for="bookSelect">Book</label>
+                    <select id="bookSelect" required><option value="">Loading...</option></select></div>
+                <div class="field"><label for="issueDate">Issue Date</label>
+                    <input type="date" id="issueDate" required></div>
+                <div class="field"><label for="dueDate">Due Date</label>
+                    <input type="date" id="dueDate" required></div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn-primary" id="issueBtn">Issue Book</button>
+                <button type="button" class="btn-secondary" id="clearBtn">Clear</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>📋 Book Issue Records</h2>
+        <div class="toolbar">
+            <input type="search" id="search" placeholder="Search issue ID, member, or book...">
+            <select id="statusFilter" aria-label="Filter by status">
+                <option value="ALL">All Statuses</option>
+                <option value="ISSUED">Issued</option>
+                <option value="OVERDUE">Overdue</option>
+                <option value="RETURNED">Returned</option>
+            </select>
+        </div>
+        <div class="table-wrap">
+            <table style="min-width: 950px;">
+                <thead>
+                    <tr><th>Issue ID</th><th>Member</th><th>Book</th><th>Issue Date</th><th>Due Date</th>
+                        <th>Return Date</th><th>Status</th><th>Fine (₹)</th><th>Action</th></tr>
+                </thead>
+                <tbody id="issueTable"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("admin");
+    var tbody = document.getElementById("issueTable");
+    var issues = [];
+
+    function resetDates() {
+        document.getElementById("issueDate").value = todayISO();
+        document.getElementById("dueDate").value = addDaysISO(14);
+    }
+
+    function stats() {
+        document.getElementById("totalCount").textContent = issues.length;
+        document.getElementById("issuedCount").textContent =
+            issues.filter(function (i) { return i.status !== "RETURNED"; }).length;
+        document.getElementById("overdueCount").textContent =
+            issues.filter(function (i) { return i.status === "OVERDUE"; }).length;
+        document.getElementById("fineTotal").textContent = money(
+            issues.reduce(function (s, i) { return s + Number(i.fine_amount || 0); }, 0));
+    }
+
+    function render() {
+        var q = document.getElementById("search").value.trim().toLowerCase();
+        var st = document.getElementById("statusFilter").value;
+        var rows = issues.filter(function (i) {
+            var text = [i.issue_id, i.user_id, i.user_name, i.book_id, i.book_title].join(" ").toLowerCase();
+            return text.indexOf(q) !== -1 && (st === "ALL" || i.status === st);
+        });
+        if (!rows.length) { emptyRow(tbody, 9, issues.length ? "No matching records." : "No issue records yet."); return; }
+        setKids(tbody, rows.map(function (i) {
+            return el("tr", null,
+                el("td", null, i.issue_id),
+                el("td", null, i.user_name + " (#" + i.user_id + ")"),
+                el("td", null, i.book_title + " (#" + i.book_id + ")"),
+                el("td", null, i.issue_date),
+                el("td", null, i.due_date),
+                el("td", null, i.return_date || "—"),
+                el("td", null, badge(i.status)),
+                el("td", null, Number(i.fine_amount || 0).toFixed(2)),
+                el("td", null, i.status === "RETURNED" ? "—"
+                    : el("button", { class: "btn-primary btn-small", onclick: function () { giveBack(i); } }, "Return")));
+        }));
+    }
+
+    function loadIssues() {
+        return api("IssueServlet").then(function (data) { issues = data; stats(); render(); })
+            .catch(function (e) { emptyRow(tbody, 9, e.message); showMsg(e.message, "error"); });
+    }
+
+    function loadChoices() {
+        var users = document.getElementById("userSelect");
+        var books = document.getElementById("bookSelect");
+        return Promise.all([api("UserServlet"), api("books")]).then(function (res) {
+            setKids(users, el("option", { value: "" }, "-- Select member --"),
+                ...res[0].filter(function (u) { return u.status === "ACTIVE"; }).map(function (u) {
+                    return el("option", { value: u.user_id }, "#" + u.user_id + " – " + u.full_name + " (" + u.email + ")");
+                }));
+            setKids(books, el("option", { value: "" }, "-- Select book --"),
+                ...res[1].filter(function (b) { return Number(b.available_copies) > 0; }).map(function (b) {
+                    return el("option", { value: b.book_id }, "#" + b.book_id + " – " + b.title +
+                        " (" + b.available_copies + " available)");
+                }));
+        }).catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    document.getElementById("issueForm").addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        clearMsg();
+        var issueDate = document.getElementById("issueDate").value;
+        var dueDate = document.getElementById("dueDate").value;
+        if (!document.getElementById("userSelect").value || !document.getElementById("bookSelect").value) {
+            showMsg("Please select a member and a book.", "error"); return;
+        }
+        if (!issueDate || !dueDate || dueDate < issueDate) {
+            showMsg("Due date must be on or after the issue date.", "error"); return;
+        }
+        var btn = document.getElementById("issueBtn");
+        btn.disabled = true;
+        post("IssueServlet", {
+            action: "issue",
+            user_id: document.getElementById("userSelect").value,
+            book_id: document.getElementById("bookSelect").value,
+            issue_date: issueDate,
+            due_date: dueDate
+        }).then(function (r) {
+            showMsg(r.message, "success");
+            document.getElementById("userSelect").value = "";
+            document.getElementById("bookSelect").value = "";
+            resetDates();
+            return Promise.all([loadIssues(), loadChoices()]);
+        }).catch(function (e) { showMsg(e.message, "error"); })
+          .then(function () { btn.disabled = false; });
+    });
+
+    function giveBack(i) {
+        var extra = i.status === "OVERDUE" ? "\nOverdue: a fine of " + money(i.fine_amount) + " will be recorded." : "";
+        if (!confirm("Mark \"" + i.book_title + "\" as returned?" + extra)) return;
+        post("IssueServlet", { action: "return", issue_id: i.issue_id })
+            .then(function (r) { showMsg(r.message, "success"); return Promise.all([loadIssues(), loadChoices()]); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    document.getElementById("clearBtn").addEventListener("click", function () {
+        document.getElementById("issueForm").reset();
+        resetDates();
+    });
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("statusFilter").addEventListener("change", render);
+
+    resetDates();
+    loadIssues();
+    loadChoices();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>Admin Dashboard</h1>
+            <p class="muted">Welcome back, <strong id="adminFullName">Admin</strong>! Library overview and management.</p>
+        </div>
+    </div>
+
+    <div id="message" class="message" role="status"></div>
+
+    <section class="cards">
+        <div class="card"><h3>📚 Total Books</h3><div class="value" id="totalBooks">0</div></div>
+        <div class="card good"><h3>👥 Total Users</h3><div class="value" id="totalUsers">0</div></div>
+        <div class="card warn"><h3>📖 Issued Books</h3><div class="value" id="issuedBooks">0</div></div>
+        <div class="card bad"><h3>⏰ Overdue Books</h3><div class="value" id="overdueBooks">0</div></div>
+        <div class="card"><h3>📋 Pending Reservations</h3><div class="value" id="pendingReservations">0</div></div>
+    </section>
+
+    <section class="panel">
+        <h2>Library Management</h2>
+        <div class="link-grid">
+            <a href="manage-books.html">📚 Manage Books →</a>
+            <a href="manage-users.html">👥 Manage Users →</a>
+            <a href="manage-issues.html">📖 Issue / Return Books →</a>
+            <a href="manage-reservations.html">📋 Manage Reservations →</a>
+            <a href="admin-profile.html">👤 Admin Profile →</a>
+            <a href="logout">🚪 Secure Logout →</a>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("admin");
+    api("admin/dashboard").then(function (d) {
+        document.getElementById("adminFullName").textContent = d.fullName || "Admin";
+        ["totalBooks", "totalUsers", "issuedBooks", "overdueBooks", "pendingReservations"].forEach(function (k) {
+            document.getElementById(k).textContent = d[k] == null ? 0 : d[k];
+        });
+    }).catch(function (e) { showMsg("Could not load dashboard: " + e.message, "error"); });
+</script>
+</body>
+</html>

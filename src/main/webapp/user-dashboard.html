@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Member Dashboard | Library Management System</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+
+<main class="main">
+    <div class="page-header">
+        <div>
+            <h1>Member Dashboard</h1>
+            <p class="muted">Your personal library space</p>
+        </div>
+    </div>
+
+    <section class="welcome-banner">
+        <h2>Welcome, <span id="memberName">Member</span>! 👋</h2>
+        <p>Discover books, manage your borrowing and keep track of due dates.</p>
+    </section>
+
+    <div id="message" class="message" role="status"></div>
+
+    <section class="cards">
+        <div class="card"><h3>My Borrowed Books</h3><div class="value" id="borrowedCount">—</div></div>
+        <div class="card bad"><h3>Overdue Books</h3><div class="value" id="overdueCount">—</div></div>
+        <div class="card warn"><h3>Open Reservations</h3><div class="value" id="reservationCount">—</div></div>
+        <div class="card good"><h3>Outstanding Fines</h3><div class="value" id="fineAmount">—</div></div>
+    </section>
+
+    <section class="panel">
+        <h2>📖 Books To Return</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Title</th><th>Author</th><th>Due Date</th><th>Status</th><th>Fine</th><th>Action</th></tr>
+                </thead>
+                <tbody id="returnTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>📅 My Reservations</h2>
+        <p class="muted" style="margin-bottom: 12px;">
+            When a copy is free, the oldest waiting reservation is approved and the copy is held for you for 3 days.
+        </p>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Book</th><th>Reserved For</th><th>Status</th><th>Details</th><th>Action</th></tr>
+                </thead>
+                <tbody id="resTable"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <h2>Find Your Next Book</h2>
+        <div class="toolbar">
+            <input type="search" id="searchInput" placeholder="Search by title, author, category or ISBN">
+            <button class="btn-primary" id="searchBtn" type="button">Search</button>
+        </div>
+        <div class="book-grid" id="bookList"></div>
+    </section>
+
+    <section class="panel">
+        <h2>Quick Links</h2>
+        <div class="link-grid">
+            <a href="my-books.html">📖 My Books →</a>
+            <a href="reservations.html">📅 Reservations →</a>
+            <a href="available-books.html">🔎 Browse All Books →</a>
+            <a href="profile.html">👤 My Profile →</a>
+        </div>
+    </section>
+</main>
+
+<script src="js/common.js?v=3"></script>
+<script>
+    renderSidebar("user");
+
+    function loadDashboard() {
+        api("user/dashboard").then(function (d) {
+            document.getElementById("memberName").textContent = d.fullName || "Member";
+            document.getElementById("borrowedCount").textContent = d.borrowedCount;
+            document.getElementById("overdueCount").textContent = d.overdueCount;
+            document.getElementById("reservationCount").textContent = d.pendingReservations;
+            document.getElementById("fineAmount").textContent = money(d.fineAmount);
+        }).catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+
+    function loadBorrowed() {
+        var tb = document.getElementById("returnTable");
+        api("MyBooksServlet").then(function (rows) {
+            var open = rows.filter(function (r) { return r.status !== "RETURNED"; });
+            if (!open.length) { emptyRow(tb, 6, "You have no books to return."); return; }
+            setKids(tb, open.map(function (r) {
+                return el("tr", null,
+                    el("td", null, r.title),
+                    el("td", null, r.author),
+                    el("td", null, r.due_date),
+                    el("td", null, badge(r.status)),
+                    el("td", null, money(r.fine_amount)),
+                    el("td", null, el("button", { class: "btn-primary btn-small",
+                        onclick: function () { giveBack(r); } }, "Return Book")));
+            }));
+        }).catch(function (e) { emptyRow(tb, 6, e.message); });
+    }
+
+    function giveBack(r) {
+        var extra = r.status === "OVERDUE" ? "\nThis book is overdue; a fine of " + money(r.fine_amount) + " applies." : "";
+        if (!confirm("Return \"" + r.title + "\"?" + extra)) return;
+        post("ReturnBookServlet", { issue_id: r.issue_id })
+            .then(function (res) { showMsg(res.message, "success"); refreshAll(); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+
+    function loadReservations() {
+        var tb = document.getElementById("resTable");
+        api("ReservationServlet").then(function (rows) {
+            var open = rows.filter(function (r) { return r.status === "PENDING" || r.status === "APPROVED"; });
+            if (!open.length) { emptyRow(tb, 5, "No open reservations."); return; }
+            setKids(tb, open.map(function (r) {
+                var note = r.status === "APPROVED"
+                    ? "Ready! Collect from the library by " + r.hold_until
+                    : "Waiting for a free copy";
+                return el("tr", null,
+                    el("td", null, r.title),
+                    el("td", null, r.reservation_date),
+                    el("td", null, badge(r.status)),
+                    el("td", null, note),
+                    el("td", null, el("button", { class: "btn-danger btn-small", onclick: function () {
+                        if (!confirm("Cancel the reservation for \"" + r.title + "\"?")) return;
+                        post("ReservationServlet", { action: "cancel", reservation_id: r.reservation_id })
+                            .then(function (res) { showMsg(res.message, "success"); refreshAll(); })
+                            .catch(function (e) { showMsg(e.message, "error"); });
+                    } }, "Cancel")));
+            }));
+        }).catch(function (e) { emptyRow(tb, 5, e.message); });
+    }
+
+    function refreshAll() {
+        loadDashboard();
+        loadBorrowed();
+        loadReservations();
+        loadBooks();
+    }
+
+    function loadBooks() {
+        var q = document.getElementById("searchInput").value.trim();
+        var list = document.getElementById("bookList");
+        api("books?search=" + encodeURIComponent(q)).then(function (books) {
+            if (!books.length) {
+                setKids(list, el("p", { class: "muted" }, "No books found."));
+                return;
+            }
+            setKids(list, books.slice(0, 8).map(function (b) {
+                var avail = Number(b.available_copies);
+                return el("div", { class: "book" },
+                    el("h3", null, b.title),
+                    el("p", null, "Author: " + b.author),
+                    el("p", null, "Category: " + (b.category || "General")),
+                    el("p", { class: "avail" + (avail > 0 ? "" : " none") },
+                        avail > 0 ? "Available copies: " + avail : "Currently unavailable"),
+                    el("button", { class: "btn-primary", onclick: function () { reserve(b.book_id, b.title); } },
+                        avail > 0 ? "Reserve Book" : "Join Waitlist"));
+            }));
+        }).catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    function reserve(id, title) {
+        if (!confirm("Reserve \"" + title + "\"?")) return;
+        post("ReservationServlet", { action: "reserve", book_ids: id, reservation_date: todayISO() })
+            .then(function (r) { showMsg(r.message, "success"); refreshAll(); })
+            .catch(function (e) { showMsg(e.message, "error"); });
+    }
+
+    document.getElementById("searchBtn").addEventListener("click", loadBooks);
+    document.getElementById("searchInput").addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter") loadBooks();
+    });
+
+    refreshAll();
+</script>
+</body>
+</html>
